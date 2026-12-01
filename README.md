@@ -18,7 +18,7 @@ This repository is developed and maintained as part of the "Software Requirement
   - Defense & Audit: [lab1/DEFENSE.md](lab1/DEFENSE.md)
   - ADRs:
     - [ADR-0001: Direct Many-to-Many Relationships](lab1/adr/0001-direct-many-to-many-relationships.md)
-    - [ADR-0002: Unified UUIDv7 Identifiers](lab1/adr/0002-unified-uuidv7-identifiers.md)
+    - [ADR-0002: Conceptual Identifiers Without PK/FK](lab1/adr/0002-conceptual-identifiers-without-pk-fk.md)
   - AI Prompts & Trace:
     - [Prompt 1 (Spec Review)](lab1/ai/prompt-1.md)
     - [Prompt 2 (Initial Generation)](lab1/ai/prompt-2.md)
