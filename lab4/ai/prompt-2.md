@@ -314,3 +314,124 @@ HandleResponse -- "Таймаут 3 дні" --> SetDraftStatus
 SetDraftStatus --> ManagerTimeout
 ManagerTimeout --> EndDraft
 ```
+
+
+---
+
+## Повторна генерація після оновлення spec.md (подія часу в Системі, send signal / accept event)
+
+**Промпт:**
+
+> За оновленим `spec.md` (коміт `1b58098`) онови Mermaid Activity-діаграму `model/activity-diagram.mmd`:
+> 1. Перенеси таймаут 3 дні з доріжки Клієнта в доріжку `SystemLane` як подію часу (`@{ shape: hourglass }`) після очікування події клієнта.
+> 2. Познач надсилання сигналів (`SendMessage`, `SendAccept`, `SendDecline`) формою `@{ shape: flag }` з позначкою `«send signal»`.
+> 3. Познач прийом подій (`ReceiveInvite`, `AcceptReply`) увігнутою формою `>"«accept event»..."]`.
+> 4. Залиш у `ClientLane` лише реальні дії клієнта («Підтвердити» і «Відхилити»).
+
+**Відповідь AI (оновлена модель):**
+
+```mermaid
+flowchart TD
+classDef startEnd fill:#d4edda,stroke:#28a745,stroke-width:2px,color:#155724;
+classDef failEnd fill:#f8d7da,stroke:#dc3545,stroke-width:2px,color:#721c24;
+classDef action fill:#e3f2fd,stroke:#1976d2,stroke-width:2px,color:#0d47a1;
+classDef decision fill:#fff3cd,stroke:#ffc107,stroke-width:2px,color:#856404;
+classDef sync fill:#e0e0e0,stroke:#616161,stroke-width:3px,color:#212121;
+classDef message fill:#f3e5f5,stroke:#8e24aa,stroke-width:2px,color:#4a148c;
+classDef timer fill:#fff8e1,stroke:#f57c00,stroke-width:2px,color:#e65100;
+
+subgraph ManagerLane ["Роль: Менеджер"]
+    StartNode([Початок]):::startEnd
+    SubmitDeal["Подати заявку на створення угоди<br/>(клієнт, товари, сума)"]:::action
+    RedirectLogin["Перенаправлення на сторінку входу<br/>(302 Redirect /login)"]:::failEnd
+    ShowClientError["Отримати помилку:<br/>Клієнта не знайдено"]:::failEnd
+    ShowProductsError["Отримати помилку:<br/>Товари не обрано"]:::failEnd
+    ShowAmountError["Отримати помилку:<br/>Некоректна сума"]:::failEnd
+    ManagerSuccess["Отримати підтвердження:<br/>Угода створена (201 Created)"]:::startEnd
+    ManagerReject["Отримати сповіщення:<br/>Клієнт відхилив угоду"]:::failEnd
+    ManagerTimeout["Отримати сповіщення:<br/>Таймаут, збережено як чернетку"]:::action
+    EndFail([Кінець: Відмова]):::failEnd
+    EndSuccess([Кінець: Угода створена]):::startEnd
+    EndReject([Кінець: Відхилено]):::failEnd
+    EndDraft([Кінець: Чернетка]):::startEnd
+end
+
+subgraph SystemLane ["Роль: Система (CRM)"]
+    AuthCond{"Менеджер автентифікований?"}:::decision
+    ForkSync{{"=== Fork: Паралельна перевірка ==="}}:::sync
+    CheckClient["Перевірити існування клієнта<br/>(ClientRepository.findById)"]:::action
+    CheckProducts["Перевірити наявність товарів<br/>(ProductRepository.findByIds)"]:::action
+    ClientCond{"Клієнт існує?"}:::decision
+    ProductsCond{"Товари є?"}:::decision
+    JoinSync{{"=== Join: Синхронізація перевірок ==="}}:::sync
+    CheckAmount{"Сума > 0?"}:::decision
+    SendMessage@{ shape: flag, label: "«send signal»<br/>Надіслати повідомлення клієнту:<br/>Підтвердьте умови угоди" }
+    WaitResponse{"Очікування події<br/>(до 3 днів)"}:::decision
+    AcceptReply>"«accept event»<br/>Прийом відповіді клієнта"]:::message
+    TimeoutTimer@{ shape: hourglass }
+    HandleResponse{"Відповідь клієнта"}:::decision
+    CreateDealRecord["Створити угоду зі статусом 'new'<br/>(INSERT deal)"]:::action
+    SetRejectedStatus["Встановити статус 'rejected'"]:::action
+    SetDraftStatus["Зберегти як 'draft'<br/>(продовження без очікування)"]:::action
+end
+
+subgraph ClientLane ["Роль: Клієнт"]
+    ReceiveInvite>"«accept event»<br/>Отримати повідомлення:<br/>Підтвердьте умови угоди"]:::message
+    ClientDecision{"Рішення клієнта"}:::decision
+    SendAccept@{ shape: flag, label: "«send signal»<br/>Надіслати відповідь:<br/>Підтверджено" }
+    SendDecline@{ shape: flag, label: "«send signal»<br/>Надіслати відповідь:<br/>Відхилено" }
+end
+
+class SendMessage,SendAccept,SendDecline message
+class TimeoutTimer timer
+
+StartNode --> SubmitDeal
+SubmitDeal --> AuthCond
+AuthCond -- "Ні" --> RedirectLogin
+RedirectLogin --> EndFail
+AuthCond -- "Так" --> ForkSync
+
+ForkSync --> CheckClient
+ForkSync --> CheckProducts
+
+CheckClient --> ClientCond
+ClientCond -- "Ні" --> ShowClientError
+ShowClientError --> EndFail
+ClientCond -- "Так" --> JoinSync
+
+CheckProducts --> ProductsCond
+ProductsCond -- "Ні" --> ShowProductsError
+ShowProductsError --> EndFail
+ProductsCond -- "Так" --> JoinSync
+
+JoinSync --> CheckAmount
+CheckAmount -- "Ні (<= 0)" --> ShowAmountError
+ShowAmountError --> EndFail
+CheckAmount -- "Так (> 0)" --> SendMessage
+
+SendMessage -.->|"Повідомлення"| ReceiveInvite
+SendMessage --> WaitResponse
+
+ReceiveInvite --> ClientDecision
+ClientDecision -- "Підтвердити" --> SendAccept
+ClientDecision -- "Відхилити" --> SendDecline
+
+SendAccept -.->|"Сигнал: Так"| AcceptReply
+SendDecline -.->|"Сигнал: Ні"| AcceptReply
+
+WaitResponse -- "Надійшла відповідь" --> AcceptReply
+WaitResponse -- "Немає відповіді" --> TimeoutTimer
+
+AcceptReply --> HandleResponse
+HandleResponse -- "Підтверджено" --> CreateDealRecord
+CreateDealRecord --> ManagerSuccess
+ManagerSuccess --> EndSuccess
+
+HandleResponse -- "Відхилено" --> SetRejectedStatus
+SetRejectedStatus --> ManagerReject
+ManagerReject --> EndReject
+
+TimeoutTimer -- "Таймаут 3 дні (подія часу)" --> SetDraftStatus
+SetDraftStatus --> ManagerTimeout
+ManagerTimeout --> EndDraft
+```
