@@ -5,6 +5,7 @@ classDef action fill:#e3f2fd,stroke:#1976d2,stroke-width:2px,color:#0d47a1;
 classDef decision fill:#fff3cd,stroke:#ffc107,stroke-width:2px,color:#856404;
 classDef sync fill:#e0e0e0,stroke:#616161,stroke-width:3px,color:#212121;
 classDef message fill:#f3e5f5,stroke:#8e24aa,stroke-width:2px,color:#4a148c;
+classDef timer fill:#fff8e1,stroke:#f57c00,stroke-width:2px,color:#e65100;
 
 subgraph ManagerLane ["Роль: Менеджер"]
     StartNode([Початок]):::startEnd
@@ -31,20 +32,25 @@ subgraph SystemLane ["Роль: Система (CRM)"]
     ProductsCond{"Товари є?"}:::decision
     JoinSync{{"=== Join: Синхронізація перевірок ==="}}:::sync
     CheckAmount{"Сума > 0?"}:::decision
-    SendMessage["Надіслати повідомлення клієнту:<br/>Підтвердьте умови угоди"]:::message
-    HandleResponse{"Обробка відповіді / таймауту"}:::decision
+    SendMessage@{ shape: flag, label: "«send signal»<br/>Надіслати повідомлення клієнту:<br/>Підтвердьте умови угоди" }
+    WaitResponse{"Очікування події<br/>(до 3 днів)"}:::decision
+    AcceptReply>"«accept event»<br/>Прийом відповіді клієнта"]:::message
+    TimeoutTimer@{ shape: hourglass }
+    HandleResponse{"Відповідь клієнта"}:::decision
     CreateDealRecord["Створити угоду зі статусом 'new'<br/>(INSERT deal)"]:::action
     SetRejectedStatus["Встановити статус 'rejected'"]:::action
     SetDraftStatus["Зберегти як 'draft'<br/>(продовження без очікування)"]:::action
 end
 
 subgraph ClientLane ["Роль: Клієнт"]
-    ReceiveInvite["Отримати повідомлення:<br/>Підтвердьте умови угоди"]:::message
+    ReceiveInvite>"«accept event»<br/>Отримати повідомлення:<br/>Підтвердьте умови угоди"]:::message
     ClientDecision{"Рішення клієнта"}:::decision
-    SendAccept["Надіслати відповідь:<br/>Підтверджено"]:::message
-    SendDecline["Надіслати відповідь:<br/>Відхилено"]:::message
-    TimeoutEvent["Немає відповіді<br/>(таймаут 3 дні)"]:::action
+    SendAccept@{ shape: flag, label: "«send signal»<br/>Надіслати відповідь:<br/>Підтверджено" }
+    SendDecline@{ shape: flag, label: "«send signal»<br/>Надіслати відповідь:<br/>Відхилено" }
 end
+
+class SendMessage,SendAccept,SendDecline message
+class TimeoutTimer timer
 
 StartNode --> SubmitDeal
 SubmitDeal --> AuthCond
@@ -71,15 +77,19 @@ ShowAmountError --> EndFail
 CheckAmount -- "Так (> 0)" --> SendMessage
 
 SendMessage -.->|"Повідомлення"| ReceiveInvite
+SendMessage --> WaitResponse
+
 ReceiveInvite --> ClientDecision
 ClientDecision -- "Підтвердити" --> SendAccept
 ClientDecision -- "Відхилити" --> SendDecline
-ClientDecision -- "Мовчання 3 дні" --> TimeoutEvent
 
-SendAccept -.->|"Відповідь: Так"| HandleResponse
-SendDecline -.->|"Відповідь: Ні"| HandleResponse
-TimeoutEvent -.->|"Подія таймауту"| HandleResponse
+SendAccept -.->|"Сигнал: Так"| AcceptReply
+SendDecline -.->|"Сигнал: Ні"| AcceptReply
 
+WaitResponse -- "Надійшла відповідь" --> AcceptReply
+WaitResponse -- "Немає відповіді" --> TimeoutTimer
+
+AcceptReply --> HandleResponse
 HandleResponse -- "Підтверджено" --> CreateDealRecord
 CreateDealRecord --> ManagerSuccess
 ManagerSuccess --> EndSuccess
@@ -88,6 +98,6 @@ HandleResponse -- "Відхилено" --> SetRejectedStatus
 SetRejectedStatus --> ManagerReject
 ManagerReject --> EndReject
 
-HandleResponse -- "Таймаут 3 дні" --> SetDraftStatus
+TimeoutTimer -- "Таймаут 3 дні (подія часу)" --> SetDraftStatus
 SetDraftStatus --> ManagerTimeout
 ManagerTimeout --> EndDraft
