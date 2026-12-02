@@ -15,10 +15,10 @@ actor "Administrator" as Admin
 
 component "CRM System Boundary" as CRM {
 
-    portin "Manager\nWeb Port" as P_Mgr
-    portin "Client\nWeb Port" as P_Cli
-    portin "Admin\nWeb Port" as P_Adm
-    portout "OAuth2 / OIDC\nPort" as P_OAuth
+    portin "ManagerWeb" as P_Mgr
+    portin "ClientWeb" as P_Cli
+    portin "AdminWeb" as P_Adm
+    portout "OAuth2 / OIDC" as P_OAuth
 
     package "1. Presentation Layer (Web SPA)" {
         [DealManagementUI] as DealUI

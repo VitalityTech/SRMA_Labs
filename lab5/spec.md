@@ -13,7 +13,7 @@
 
 ## 2. Межа системи, інтеграції та «Поза обсягом»
 
-- **Усередині `CRM System Boundary`:** усі 5 рівнів CRM. Зовнішні з'єднання проходять через порти на межі системи (`Manager / Client / Admin Web Port` і `OAuth2 / OIDC Port`).
+- **Усередині `CRM System Boundary`:** усі 5 рівнів CRM. Зовнішні з'єднання проходять через порти на межі системи (`ManagerWeb`, `ClientWeb`, `AdminWeb` та `OAuth2 / OIDC`).
 - **Зовні межі:**
   - Користувачі (Lab 2): `Manager`, `Client`, `Administrator`.
   - Зовнішня система: **`Identity Provider (OAuth2 / OIDC)`** — перевірка логіну й токенів (`UC-1`, `FR-05`, `S5`, `NFR-03`).
@@ -27,7 +27,7 @@
 | Компонент | Provided | Required | Куди звертається |
 |---|---|---|---|
 | `DealManagementUI` | — | `IDealAPI` | `DealController` |
-| `ClientManagementUI` | — | `IClientAPI`, `IDealAPI` | `ClientController`, `DealController` |
+| `ClientManagementUI` | — | `IClientAPI`, `IDealAPI` | `ClientController`, `DealController` + подія (`«event»`) у `DealService` |
 | `ProductCatalogUI` | — | `IProductAPI` | `ProductController` |
 | `AuthUI` | — | `IAuthAPI` | `AuthController` |
 | `DealController` | `IDealAPI` | `IDealService`, `IAuthService` | `DealService`, `AuthService` |

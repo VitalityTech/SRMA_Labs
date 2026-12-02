@@ -45,5 +45,5 @@
 
 ## 5. Перевірка
 
-- **Межа, порти й події:** `CRM System Boundary` чітко відділяє 5 внутрішніх рівнів від 3 акторів і `Identity Provider`; зовнішні зв'язки йдуть через порти (`Manager / Client / Admin Web Port`, `OAuth2 / OIDC Port`), інтерфейси показані lollipop/socket, а всі 4 події Lab 4 — окремим пунктиром `«event»`.
+- **Межа, порти й події:** `CRM System Boundary` чітко відділяє 5 внутрішніх рівнів від 3 акторів і `Identity Provider`; зовнішні зв'язки йдуть через порти (`ManagerWeb`, `ClientWeb`, `AdminWeb`, `OAuth2 / OIDC`), інтерфейси показані lollipop/socket, а всі 4 події Lab 4 — окремим пунктиром `«event»`.
 - **Одне джерело та рендер:** залишено один файл моделі `model/component-diagram.puml` (дублікат `.mmd` видалено), рендери `model/component-diagram.png` і `model/component-diagram.svg` оновлені й перевірені — підписи не накладаються.
