@@ -633,3 +633,24 @@ ALS -down-( ISql : INSERT audit_log
 
 @enduml
 ```
+
+
+---
+
+## Уточнення маршруту події відповіді клієнта (Тема 11.8)
+
+**Промпт:**
+
+> У `lab5/model/component-diagram.puml` відділи подію відповіді клієнта (`«event» client reply (accept/reject)`) окремою пунктирною стрілкою `ClientUI ..> DS` від суцільної REST-залежності `ClientUI -down-( IDealAPI` (Тема 11.8).
+
+**Відповідь AI:**
+
+```plantuml
+ClientUI -down-( IDealAPI : HTTPS/JSON (submit reply)
+...
+' Lab 4 Async Event Flows (Topic 11.8)
+ClientUI ..> DS #8e24aa : «event»\nclient reply (accept/reject)
+DTS ..> DS #8e24aa : «event»\n3-day timeout (keep draft)
+NS ..> ClientUI #8e24aa : «event»\nconfirm deal terms
+NS ..> DealUI #8e24aa : «event»\nresult (new / rejected / draft)
+```

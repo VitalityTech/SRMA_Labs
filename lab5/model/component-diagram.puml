@@ -123,7 +123,7 @@ P_Adm -down-> AuthUI : manages users/roles
 DealUI -down-( IDealAPI : HTTPS/JSON
 ProductUI -down-( IProductAPI : HTTPS/JSON
 ClientUI -down-( IClientAPI : HTTPS/JSON
-ClientUI -down-( IDealAPI : «event»\nclient reply (accept/reject)
+ClientUI -down-( IDealAPI : HTTPS/JSON (submit reply)
 AuthUI -down-( IAuthAPI : HTTPS/JSON
 
 ' API Controllers -> Service Layer
@@ -143,6 +143,7 @@ DS -down-( IAuditLog : record attempt (NFR-07)
 DS -down-( IDealRepo : persist draft/new/rejected
 
 ' Lab 4 Async Event Flows (Topic 11.8)
+ClientUI ..> DS #8e24aa : «event»\nclient reply (accept/reject)
 DTS ..> DS #8e24aa : «event»\n3-day timeout (keep draft)
 NS ..> ClientUI #8e24aa : «event»\nconfirm deal terms
 NS ..> DealUI #8e24aa : «event»\nresult (new / rejected / draft)
