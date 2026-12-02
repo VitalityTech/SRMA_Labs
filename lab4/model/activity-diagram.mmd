@@ -34,8 +34,10 @@ subgraph SystemLane ["Роль: Система (CRM)"]
     CheckAmount{"Сума > 0?"}:::decision
     CreateDraftDeal["Створити чернетку угоди 'draft'<br/>(INSERT deal)"]:::action
     SendMessage@{ shape: flag, label: "«send signal»<br/>Надіслати повідомлення клієнту:<br/>Підтвердьте умови угоди" }
-    AcceptReply>"«accept event»<br/>Прийом відповіді клієнта"]:::message
-    TimeoutTimer@{ shape: hourglass }
+    subgraph InterruptRegion ["Переривана область: перша подія скасовує іншу"]
+        AcceptReply>"«accept event»<br/>Прийом відповіді клієнта"]:::message
+        TimeoutTimer@{ shape: hourglass }
+    end
     HandleResponse{"Відповідь клієнта"}:::decision
     UpdateNewStatus["Оновити статус на 'new'<br/>(UPDATE deal)"]:::action
     UpdateRejectedStatus["Оновити статус на 'rejected'<br/>(UPDATE deal)"]:::action
@@ -54,6 +56,7 @@ end
 
 class SendMessage,SendAccept,SendDecline,NotifySuccess,NotifyReject,NotifyTimeout message
 class TimeoutTimer timer
+style InterruptRegion stroke-dasharray: 5 5,stroke:#8e24aa,fill:#faf5ff
 
 StartNode --> SubmitDeal
 SubmitDeal --> AuthCond
@@ -82,7 +85,7 @@ CheckAmount -- "Так (> 0)" --> CreateDraftDeal
 CreateDraftDeal --> SendMessage
 SendMessage -.->|"Повідомлення"| ReceiveInvite
 SendMessage -->|"Очікування відповіді"| AcceptReply
-SendMessage -->|"Запуск таймера (скасовує очікування)"| TimeoutTimer
+SendMessage -->|"Запуск таймера 3 дні"| TimeoutTimer
 
 ReceiveInvite --> ClientDecision
 ClientDecision -- "Підтвердити" --> SendAccept
@@ -91,7 +94,7 @@ ClientDecision -- "Відхилити" --> SendDecline
 SendAccept -.->|"Сигнал: Так"| AcceptReply
 SendDecline -.->|"Сигнал: Ні"| AcceptReply
 
-AcceptReply --> HandleResponse
+AcceptReply -- "Скасовує таймер" --> HandleResponse
 HandleResponse -- "Підтверджено" --> UpdateNewStatus
 UpdateNewStatus --> NotifySuccess
 NotifySuccess -.->|"Сповіщення: new"| AcceptSuccess
