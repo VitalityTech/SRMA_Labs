@@ -14,9 +14,9 @@ subgraph ManagerLane ["Роль: Менеджер"]
     ShowClientError["Отримати помилку:<br/>Клієнта не знайдено"]:::failEnd
     ShowProductsError["Отримати помилку:<br/>Товари не обрано"]:::failEnd
     ShowAmountError["Отримати помилку:<br/>Некоректна сума"]:::failEnd
-    ManagerSuccess["Отримати підтвердження:<br/>Угода створена (201 Created)"]:::startEnd
-    ManagerReject["Отримати сповіщення:<br/>Клієнт відхилив угоду"]:::failEnd
-    ManagerTimeout["Отримати сповіщення:<br/>Таймаут, збережено як чернетку"]:::action
+    AcceptSuccess>"«accept event»<br/>Отримати сповіщення:<br/>Угоду підтверджено (new)"]:::message
+    AcceptReject>"«accept event»<br/>Отримати сповіщення:<br/>Клієнт відхилив (rejected)"]:::message
+    AcceptTimeout>"«accept event»<br/>Отримати сповіщення:<br/>Таймаут, збережено як draft"]:::message
     EndFail([Кінець: Відмова]):::failEnd
     EndSuccess([Кінець: Угода створена]):::startEnd
     EndReject([Кінець: Відхилено]):::failEnd
@@ -32,14 +32,17 @@ subgraph SystemLane ["Роль: Система (CRM)"]
     ProductsCond{"Товари є?"}:::decision
     JoinSync{{"=== Join: Синхронізація перевірок ==="}}:::sync
     CheckAmount{"Сума > 0?"}:::decision
+    CreateDraftDeal["Створити чернетку угоди 'draft'<br/>(INSERT deal)"]:::action
     SendMessage@{ shape: flag, label: "«send signal»<br/>Надіслати повідомлення клієнту:<br/>Підтвердьте умови угоди" }
-    WaitResponse{"Очікування події<br/>(до 3 днів)"}:::decision
     AcceptReply>"«accept event»<br/>Прийом відповіді клієнта"]:::message
     TimeoutTimer@{ shape: hourglass }
     HandleResponse{"Відповідь клієнта"}:::decision
-    CreateDealRecord["Створити угоду зі статусом 'new'<br/>(INSERT deal)"]:::action
-    SetRejectedStatus["Встановити статус 'rejected'"]:::action
-    SetDraftStatus["Зберегти як 'draft'<br/>(продовження без очікування)"]:::action
+    UpdateNewStatus["Оновити статус на 'new'<br/>(UPDATE deal)"]:::action
+    UpdateRejectedStatus["Оновити статус на 'rejected'<br/>(UPDATE deal)"]:::action
+    KeepDraftStatus["Залишити статус 'draft'<br/>(продовження без очікування)"]:::action
+    NotifySuccess@{ shape: flag, label: "«send signal»<br/>Надіслати сповіщення менеджеру:<br/>Угоду підтверджено" }
+    NotifyReject@{ shape: flag, label: "«send signal»<br/>Надіслати сповіщення менеджеру:<br/>Клієнт відхилив" }
+    NotifyTimeout@{ shape: flag, label: "«send signal»<br/>Надіслати сповіщення менеджеру:<br/>Таймаут 3 дні (draft)" }
 end
 
 subgraph ClientLane ["Роль: Клієнт"]
@@ -49,7 +52,7 @@ subgraph ClientLane ["Роль: Клієнт"]
     SendDecline@{ shape: flag, label: "«send signal»<br/>Надіслати відповідь:<br/>Відхилено" }
 end
 
-class SendMessage,SendAccept,SendDecline message
+class SendMessage,SendAccept,SendDecline,NotifySuccess,NotifyReject,NotifyTimeout message
 class TimeoutTimer timer
 
 StartNode --> SubmitDeal
@@ -74,10 +77,12 @@ ProductsCond -- "Так" --> JoinSync
 JoinSync --> CheckAmount
 CheckAmount -- "Ні (<= 0)" --> ShowAmountError
 ShowAmountError --> EndFail
-CheckAmount -- "Так (> 0)" --> SendMessage
+CheckAmount -- "Так (> 0)" --> CreateDraftDeal
 
+CreateDraftDeal --> SendMessage
 SendMessage -.->|"Повідомлення"| ReceiveInvite
-SendMessage --> WaitResponse
+SendMessage -->|"Очікування відповіді"| AcceptReply
+SendMessage -->|"Запуск таймера (скасовує очікування)"| TimeoutTimer
 
 ReceiveInvite --> ClientDecision
 ClientDecision -- "Підтвердити" --> SendAccept
@@ -86,18 +91,18 @@ ClientDecision -- "Відхилити" --> SendDecline
 SendAccept -.->|"Сигнал: Так"| AcceptReply
 SendDecline -.->|"Сигнал: Ні"| AcceptReply
 
-WaitResponse -- "Надійшла відповідь" --> AcceptReply
-WaitResponse -- "Немає відповіді" --> TimeoutTimer
-
 AcceptReply --> HandleResponse
-HandleResponse -- "Підтверджено" --> CreateDealRecord
-CreateDealRecord --> ManagerSuccess
-ManagerSuccess --> EndSuccess
+HandleResponse -- "Підтверджено" --> UpdateNewStatus
+UpdateNewStatus --> NotifySuccess
+NotifySuccess -.->|"Сповіщення: new"| AcceptSuccess
+AcceptSuccess --> EndSuccess
 
-HandleResponse -- "Відхилено" --> SetRejectedStatus
-SetRejectedStatus --> ManagerReject
-ManagerReject --> EndReject
+HandleResponse -- "Відхилено" --> UpdateRejectedStatus
+UpdateRejectedStatus --> NotifyReject
+NotifyReject -.->|"Сповіщення: rejected"| AcceptReject
+AcceptReject --> EndReject
 
-TimeoutTimer -- "Таймаут 3 дні (подія часу)" --> SetDraftStatus
-SetDraftStatus --> ManagerTimeout
-ManagerTimeout --> EndDraft
+TimeoutTimer -- "Таймаут 3 дні (подія часу;<br/>скасовує очікування відповіді)" --> KeepDraftStatus
+KeepDraftStatus --> NotifyTimeout
+NotifyTimeout -.->|"Сповіщення: draft"| AcceptTimeout
+AcceptTimeout --> EndDraft
