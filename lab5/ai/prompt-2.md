@@ -1,5 +1,10 @@
 # Промпт 2 — Генерація компонентної діаграми
 
+> **Примітка щодо історії (збереження дослівного сліду):**
+> - Здана 22.11 о 23:59 UTC модель у PR #4 — це коміт `4bb2b9e` (він уже мав суворе розшарування без прямого зв'язку `DealController → DealRepository` і тримав `Notification Gateway` зовні `CRM System Boundary`, але ще не мав `AuditLogService` для NFR-07).
+> - Перший блок нижче (`c5bffc1`, де з'явилися ці дві штучні помилки) був закомічений 23.11 о 00:46 UTC уже **після** першої здачі (після `force-push` до `4bb2b9e`) і до зданої версії не належить.
+> - Попередні записи збережено без видалення; актуальна генерація єдиної PlantUML-моделі після відгуку викладача від 25.11 дописана нижче.
+
 **Задача для AI:** Згенерувати код компонентної діаграми в синтаксисі Mermaid за специфікацією `spec.md`.
 
 **Промпт:**
@@ -444,4 +449,187 @@ AS -.->|"IOAuthIdentityApi (OIDC)"| IdP
 NS -.->|"IMessageGatewayApi (SMS/Email)"| NotifGW
 DS -.->|"IPaymentApi (Webhooks)"| PayGW
 PS -.->|"IErpInventoryApi (REST)"| ErpAPI
+```
+
+
+---
+
+## Оновлена генерація єдиної PlantUML-діаграми (після відгуку викладача від 25.11)
+
+**Промпт:**
+
+> За оновленим `lab5/spec.md` (коміти `a8ab3e8`, `7c63db1`, `ec5cfad`) перегенеруй єдину компонентну діаграму у форматі **PlantUML UML2** (`lab5/model/component-diagram.puml`):
+> 1. Прибери `Payment Gateway`, `Notification Gateway (SMS/Email)` та `External ERP` (вони винесені в Out of Scope за Lab 2); залиш зовнішню інтеграцію `Identity Provider (OAuth2 / OIDC)`.
+> 2. Додай `DealTimeoutScheduler` (`IDealTimeoutScheduler`) для 3-денного таймера з Lab 4, шлях відповіді клієнта `ClientManagementUI` → `IDealAPI` (`DealController`) → `DealService`, і покажи маршрути подій пунктиром `«event»` (Тема 11.8).
+> 3. Оформи зовнішні з'єднання на межі `CRM System Boundary` через порти (`portin` / `portout`, Тема 11.6–11.7) і розведи лінії так, щоб підписи не накладалися.
+
+**Відповідь AI:**
+
+```plantuml
+@startuml
+skinparam componentStyle uml2
+skinparam packageStyle rectangle
+skinparam nodesep 55
+skinparam ranksep 65
+skinparam shadowing false
+skinparam defaultFontName Arial
+skinparam defaultFontSize 12
+
+title UML Component Diagram — B2B CRM Architecture (Lab 5)
+
+actor "Manager" as Manager
+actor "Client" as Client
+actor "Administrator" as Admin
+
+component "CRM System Boundary" as CRM {
+
+    portin "Manager\nWeb Port" as P_Mgr
+    portin "Client\nWeb Port" as P_Cli
+    portin "Admin\nWeb Port" as P_Adm
+    portout "OAuth2 / OIDC\nPort" as P_OAuth
+
+    package "1. Presentation Layer (Web SPA)" {
+        [DealManagementUI] as DealUI
+        [ProductCatalogUI] as ProductUI
+        [ClientManagementUI] as ClientUI
+        [AuthUI] as AuthUI
+    }
+
+    package "2. API / Backend Layer (Controllers)" {
+        () "IDealAPI" as IDealAPI
+        () "IProductAPI" as IProductAPI
+        () "IClientAPI" as IClientAPI
+        () "IAuthAPI" as IAuthAPI
+
+        [DealController] as DC
+        [ProductController] as PC
+        [ClientController] as CC
+        [AuthController] as AC
+
+        IDealAPI -down- DC
+        IProductAPI -down- PC
+        IClientAPI -down- CC
+        IAuthAPI -down- AC
+    }
+
+    package "3. Service Layer (Core Business Logic)" {
+        () "IDealService" as IDealService
+        () "IClientService" as IClientService
+        () "IProductService" as IProductService
+        () "IAuthService" as IAuthService
+        () "INotificationService" as INotificationService
+        () "IDealTimeoutScheduler" as IDealTimeout
+        () "IPricingEngine" as IPricingEngine
+        () "IAuditLog" as IAuditLog
+
+        [DealService] as DS
+        [ClientService] as CS
+        [ProductService] as PS
+        [AuthService] as AS
+        [NotificationService] as NS
+        [DealTimeoutScheduler] as DTS
+        [PricingEngine] as PE
+        [AuditLogService] as ALS
+
+        IDealService -down- DS
+        IClientService -down- CS
+        IProductService -down- PS
+        IAuthService -down- AS
+        INotificationService -down- NS
+        IDealTimeout -down- DTS
+        IPricingEngine -down- PE
+        IAuditLog -down- ALS
+    }
+
+    package "4. Data Access Layer (Repositories)" {
+        () "IDealRepository" as IDealRepo
+        () "IClientRepository" as IClientRepo
+        () "IProductRepository" as IProductRepo
+        () "IManagerRepository" as IManagerRepo
+
+        [DealRepository] as DealRepo
+        [ClientRepository] as ClientRepo
+        [ProductRepository] as ProductRepo
+        [ManagerRepository] as ManagerRepo
+
+        IDealRepo -down- DealRepo
+        IClientRepo -down- ClientRepo
+        IProductRepo -down- ProductRepo
+        IManagerRepo -down- ManagerRepo
+    }
+
+    package "5. Database Layer" {
+        () "ISqlDatabase" as ISql
+        database "PostgreSQL RDBMS (3NF)\ndeals, clients, products,\nmanagers, deal_products, audit_log" as DB
+        ISql -down- DB
+    }
+}
+
+package "External Integrations (Outside Boundary)" {
+    () "IOAuthIdentityApi" as IOAuth
+    cloud "Identity Provider\n(OAuth2 / OIDC)" as IdP
+    IOAuth -down- IdP
+}
+
+' Layout helpers to keep layers clean
+DealUI -[hidden]right- ProductUI
+ProductUI -[hidden]right- ClientUI
+ClientUI -[hidden]right- AuthUI
+
+' External Actors -> Boundary Ports -> UI
+Manager -down-> P_Mgr : HTTPS
+P_Mgr -down-> DealUI : manages deals
+P_Mgr -down-> ProductUI : selects products
+
+Client -down-> P_Cli : HTTPS
+P_Cli -down-> ClientUI : views & confirms deals
+
+Admin -down-> P_Adm : HTTPS
+P_Adm -down-> AuthUI : manages users/roles
+
+' UI -> API Controllers (Required -> Provided)
+DealUI -down-( IDealAPI : HTTPS/JSON
+ProductUI -down-( IProductAPI : HTTPS/JSON
+ClientUI -down-( IClientAPI : HTTPS/JSON
+ClientUI -down-( IDealAPI : «event»\nclient reply (accept/reject)
+AuthUI -down-( IAuthAPI : HTTPS/JSON
+
+' API Controllers -> Service Layer
+DC -down-( IDealService : create / confirm / reject
+DC -down-( IAuthService : verify session
+PC -down-( IProductService : catalog queries
+CC -down-( IClientService : client queries
+AC -down-( IAuthService : authenticate
+
+' DealService -> Collaborating Services & Repository
+DS -down-( IClientService : validate client
+DS -down-( IProductService : validate products
+DS -down-( IPricingEngine : apply discount
+DS -down-( INotificationService : notify client/manager
+DS -down-( IDealTimeout : start / cancel 3d timer
+DS -down-( IAuditLog : record attempt (NFR-07)
+DS -down-( IDealRepo : persist draft/new/rejected
+
+' Lab 4 Async Event Flows (Topic 11.8)
+DTS ..> DS #8e24aa : «event»\n3-day timeout (keep draft)
+NS ..> ClientUI #8e24aa : «event»\nconfirm deal terms
+NS ..> DealUI #8e24aa : «event»\nresult (new / rejected / draft)
+
+' Services -> Repositories
+CS -down-( IClientRepo : findById
+PS -down-( IProductRepo : findByIds
+AS -down-( IManagerRepo : findManager
+
+' External Integration via Boundary Port
+AS -down-> P_OAuth : OIDC / OAuth2
+P_OAuth -down-( IOAuth : TLS >= 1.2
+
+' Data Access & Audit -> PostgreSQL
+DealRepo -down-( ISql : SQL / ACID
+ClientRepo -down-( ISql : SQL / ACID
+ProductRepo -down-( ISql : SQL / ACID
+ManagerRepo -down-( ISql : SQL / ACID
+ALS -down-( ISql : INSERT audit_log
+
+@enduml
 ```
