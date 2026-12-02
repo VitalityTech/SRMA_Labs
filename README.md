@@ -69,7 +69,6 @@ This repository is developed and maintained as part of the "Software Requirement
 ### Lab 5: Architecture (Component Diagram)
 - Specification: [lab5/spec.md](lab5/spec.md)
 - Component Model:
-  - Mermaid Model: [lab5/model/component-diagram.mmd](lab5/model/component-diagram.mmd)
   - PlantUML Model: [lab5/model/component-diagram.puml](lab5/model/component-diagram.puml)
   - Render (PNG): [lab5/model/component-diagram.png](lab5/model/component-diagram.png)
   - Render (SVG): [lab5/model/component-diagram.svg](lab5/model/component-diagram.svg)
