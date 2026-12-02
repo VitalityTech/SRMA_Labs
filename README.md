@@ -65,3 +65,4 @@ This repository is developed and maintained as part of the "Software Requirement
   - [Prompt 1 (Process Steps Review)](lab4/ai/prompt-1.md)
   - [Prompt 2 (Diagram Generation)](lab4/ai/prompt-2.md)
   - [Prompt 3 (Behavior Audit)](lab4/ai/prompt-3.md)
+  - [Prompt 4 (Follow-up Audit)](lab4/ai/prompt-4.md)

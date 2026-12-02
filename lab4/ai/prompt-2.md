@@ -566,3 +566,23 @@ KeepDraftStatus --> NotifyTimeout
 NotifyTimeout -.->|"Сповіщення: draft"| AcceptTimeout
 AcceptTimeout --> EndDraft
 ```
+
+
+---
+
+## Уточнення перериваної області та скасування таймера (за `spec.md` після `ai/prompt-4.md`)
+
+**Промпт:**
+
+> За оновленим критерієм 7 у `spec.md` об'єднай вузли `AcceptReply` та `TimeoutTimer` у спільну переривану область `subgraph InterruptRegion ["Переривана область: перша подія скасовує іншу"]` у межах `SystemLane` та додай підпис `"Скасовує таймер"` на переході `AcceptReply --> HandleResponse`.
+
+**Відповідь AI (фінальний фрагмент змін у `SystemLane`):**
+
+```mermaid
+    subgraph InterruptRegion ["Переривана область: перша подія скасовує іншу"]
+        AcceptReply>"«accept event»<br/>Прийом відповіді клієнта"]:::message
+        TimeoutTimer@{ shape: hourglass }
+    end
+...
+AcceptReply -- "Скасовує таймер" --> HandleResponse
+```
