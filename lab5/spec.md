@@ -63,8 +63,8 @@
 
 ## 5. Критерії прийняття
 
-1. Артефакти: декларативний опис компонентної діаграми та графічний рендер.
-2. Є всі 5 рівнів архітектури, чітка межа `CRM System Boundary` і зовнішня інтеграція `Identity Provider`.
+1. Артефакти (одне джерело моделі): декларативний UML Component Diagram у `model/component-diagram.puml` та рендери `model/component-diagram.png` / `model/component-diagram.svg` (дублікат Mermaid видалено).
+2. Є всі 5 рівнів архітектури, чітка межа `CRM System Boundary` із портами (`port`) для зовнішніх з'єднань та інтеграція `Identity Provider`.
 3. Для кожного компонента визначені Provided/Required інтерфейси та трасування до Lab 1–4.
 4. Залежності `Payment Gateway`, `Notification Gateway (SMS/Email)` та `External ERP` прибрані як такі, що суперечать Lab 2 (Out of Scope).
 5. Контролери рівня API звертаються лише до інтерфейсів сервісного шару, без прямих залежностей від репозиторіїв.
